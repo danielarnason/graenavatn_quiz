@@ -161,6 +161,9 @@
   }
   .error { color: var(--danger); }
   .big-total { font-size: 2.4rem; font-weight: 800; color: var(--forest); margin: 6px 0; }
+  .crown { margin-left: 6px; vertical-align: -2px; }
+  .table-wrap { overflow-x: auto; }
+  .start-scores { margin-top: 22px; }
   .footer { text-align: center; color: var(--muted); font-size: 0.8rem; padding: 12px; }
 </style>
 </head>
@@ -189,6 +192,9 @@
       <button id="btn-start">Hefja leik</button>
     </div>
     <p class="error" id="start-error" hidden></p>
+
+    <h2 class="start-scores">Stigatafla</h2>
+    <div id="start-highscore-table"></div>
   </section>
 
   <!-- Spilskærm -->
@@ -495,8 +501,11 @@ function loadLocal() {
   }
 }
 
-async function renderHighscores() {
-  const box = $("highscore-table");
+// Lille guld-krone til nr. 1 (alle med højeste score deler kronen).
+const CROWN = '<svg class="crown" viewBox="0 0 24 16" width="18" height="12" role="img" aria-label="Efst"><path d="M1 15 L3 3 L8 9 L12 1 L16 9 L21 3 L23 15 Z" fill="#e0b43a" stroke="#8a6a12" stroke-width="1"/></svg>';
+
+async function renderHighscores(targetId = "highscore-table") {
+  const box = $(targetId);
   try {
     const rows = await fetchTop10();
     if (!rows.length) {
@@ -506,10 +515,12 @@ async function renderHighscores() {
     const esc = (s) => String(s).replace(/[&<>"']/g, (c) => (
       { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
     ));
-    const body = rows.map((r, i) =>
-      `<tr><td>${i + 1}</td><td>${esc(r.name)}</td><td class="num">${r.score}</td></tr>`
-    ).join("");
-    box.innerHTML = `<table><thead><tr><th>Sæti</th><th>Nafn</th><th class="num">Stig</th></tr></thead><tbody>${body}</tbody></table>`;
+    const topScore = Math.max(...rows.map((r) => r.score));
+    const body = rows.map((r, i) => {
+      const crown = r.score === topScore && topScore > 0 ? CROWN : "";
+      return `<tr><td>${i + 1}</td><td>${esc(r.name)}${crown}</td><td class="num">${r.score}</td></tr>`;
+    }).join("");
+    box.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Sæti</th><th>Nafn</th><th class="num">Stig</th></tr></thead><tbody>${body}</tbody></table></div>`;
   } catch (err) {
     box.innerHTML = `<p class="error">Gat ekki sótt stigatöfluna: ${err.message}</p>`;
   }
@@ -520,7 +531,10 @@ $("btn-start").addEventListener("click", startGame);
 $("player-name").addEventListener("keydown", (e) => { if (e.key === "Enter") startGame(); });
 $("btn-hint").addEventListener("click", onHint);
 $("btn-next").addEventListener("click", nextRound);
-$("btn-again").addEventListener("click", () => { show("start"); });
+$("btn-again").addEventListener("click", () => {
+  show("start");
+  renderHighscores("start-highscore-table");
+});
 map.on("click", (e) => onGuess(e.latlng));
 
 // ---------- Opstart ----------
@@ -531,6 +545,7 @@ map.on("click", (e) => onGuess(e.latlng));
     show("start");
     syncHeaderHeight();
     map.setView(START_CENTER, START_ZOOM);
+    renderHighscores("start-highscore-table");
   } catch (err) {
     $("start-error").textContent = `Gat ekki hlaðið gögnum: ${err.message}. Ræstu staðbundinn þjón í möppu verkefnisins (t.d. python3 -m http.server).`;
     $("start-error").hidden = false;
