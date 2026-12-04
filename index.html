@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="da">
+<html lang="is">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -129,25 +129,25 @@
 <header>
   <h1>Grænavatn Geoquiz</h1>
   <div class="stats" id="stats" hidden>
-    <span>Spiller: <strong id="stat-name"></strong></span>
-    <span>Runde: <strong id="stat-round"></strong>/10</span>
-    <span>Score: <strong id="stat-score">0</strong></span>
+    <span>Leikmaður: <strong id="stat-name"></strong></span>
+    <span>Umferð: <strong id="stat-round"></strong>/10</span>
+    <span>Stig: <strong id="stat-score">0</strong></span>
   </div>
 </header>
 
 <main>
   <!-- Startskærm -->
   <section class="screen card" id="screen-start">
-    <h2>Velkommen til geoquizzen</h2>
-    <p>Du får 10 tilfældige stednavne fra området omkring Grænavatn. Klik på kortet, hvor du tror stedet ligger. Jo tættere du er, desto flere point får du.</p>
+    <h2>Velkomin/n í Grænavatn Geoquiz</h2>
+    <p>Þú færð 10 handahófskennd örnefni úr nágrenni Grænavatns. Smelltu á kortið þar sem þú telur staðinn vera. Því nær sem þú ert, því fleiri stig færðu.</p>
     <ul class="muted">
-      <li>Punkter og linjer: point efter afstand til stedet.</li>
-      <li>Flader: fuldt point, hvis du klikker inde i området. Udenfor falder point med afstanden til kanten.</li>
-      <li>Hint koster 100 point pr. klik. Første hint viser objekttypen, andet hint viser beskrivelsen.</li>
+      <li>Punktar og línur: stig eftir fjarlægð frá staðnum.</li>
+      <li>Flákar: full stig ef þú smellir inni á svæðinu. Utan þess lækka stigin eftir fjarlægð frá jaðrinum.</li>
+      <li>Vísbending kostar 100 stig fyrir hvern smell. Fyrsta vísbendingin sýnir tegund staðarins, sú næsta lýsingu hans.</li>
     </ul>
     <div class="row">
-      <input type="text" id="player-name" maxlength="30" placeholder="Dit navn" autocomplete="off">
-      <button id="btn-start">Start spil</button>
+      <input type="text" id="player-name" maxlength="30" placeholder="Nafnið þitt" autocomplete="off">
+      <button id="btn-start">Hefja leik</button>
     </div>
     <p class="error" id="start-error" hidden></p>
   </section>
@@ -155,15 +155,15 @@
   <!-- Spilskærm -->
   <section class="screen" id="screen-game" hidden>
     <div class="card">
-      <div class="muted">Hvor ligger dette sted?</div>
+      <div class="muted">Hvar liggur þessi staður?</div>
       <div class="prompt-name" id="prompt-name"></div>
       <div class="row">
-        <button class="secondary" id="btn-hint" type="button">Hint (<span id="hint-level">0</span>/2, −100 point pr. klik)</button>
+        <button class="secondary" id="btn-hint" type="button">Vísbending (<span id="hint-level">0</span>/2, −100 stig fyrir hvern smell)</button>
       </div>
       <div class="hint-box empty" id="hint-box"></div>
       <div class="result" id="result" hidden></div>
       <div class="row" style="margin-top:10px">
-        <button id="btn-next" hidden>Næste</button>
+        <button id="btn-next" hidden>Næsta</button>
       </div>
     </div>
     <div id="map" class="card" style="padding:0"></div>
@@ -171,19 +171,19 @@
 
   <!-- Slutskærm -->
   <section class="screen card" id="screen-end" hidden>
-    <h2>Spillet er slut</h2>
-    <p>Du fik i alt</p>
-    <div class="big-total"><span id="final-score">0</span> point</div>
+    <h2>Leiknum er lokið</h2>
+    <p>Þú fékkst samtals</p>
+    <div class="big-total"><span id="final-score">0</span> stig</div>
     <div class="notice" id="save-status" hidden></div>
     <div class="row" style="margin-bottom:16px">
-      <button id="btn-again">Spil igen</button>
+      <button id="btn-again">Spila aftur</button>
     </div>
-    <h2>Highscore</h2>
+    <h2>Stigatafla</h2>
     <div id="highscore-table"></div>
   </section>
 </main>
 
-<div class="footer">Kilde: stednavne fra Landmælingar Íslands (LMÍ), Grænvetningar 2022–2023.</div>
+<div class="footer">Heimild: örnefni frá Landmælingum Íslands (LMÍ), Grænvetningar 2022–2023.</div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script type="module">
@@ -231,7 +231,7 @@ const toLatLng = (c) => [c[1], c[0]];
 
 async function loadFeatures() {
   const res = await fetch("data/stednavne.geojson");
-  if (!res.ok) throw new Error("Kunne ikke hente data/stednavne.geojson");
+  if (!res.ok) throw new Error("Gat ekki sótt data/stednavne.geojson");
   const data = await res.json();
   return data.features;
 }
@@ -240,7 +240,7 @@ async function loadFeatures() {
 function startGame() {
   const name = $("player-name").value.trim();
   if (!name) {
-    $("start-error").textContent = "Skriv et navn for at starte.";
+    $("start-error").textContent = "Skrifaðu nafn til að byrja.";
     $("start-error").hidden = false;
     return;
   }
@@ -283,9 +283,9 @@ function onHint() {
   const p = state.current.properties;
   const box = $("hint-box");
   if (state.hintLevel === 1) {
-    box.textContent = `Type: ${p.kind || "ukendt"}`;
+    box.textContent = `Tegund: ${p.kind || "óþekkt"}`;
   } else {
-    box.textContent = `Beskrivelse: ${p.description || "Ingen beskrivelse"}`;
+    box.textContent = `Lýsing: ${p.description || "Engin lýsing"}`;
   }
   box.className = "hint-box";
   if (state.hintLevel === 2) $("btn-hint").disabled = true;
@@ -305,14 +305,14 @@ function onGuess(latlng) {
     ? `${Math.round(r.distance)} m`
     : `${(r.distance / 1000).toFixed(2).replace(".", ",")} km`;
   const hintTxt = state.hintLevel > 0
-    ? ` (hint-straf: −${state.hintLevel * HINT_PENALTY})`
+    ? ` (vísbendingafrádráttur: −${state.hintLevel * HINT_PENALTY})`
     : "";
-  const inside = r.inside ? " Du ramte inde i området." : "";
+  const inside = r.inside ? " Þú hittir inni á svæðinu." : "";
   $("result").innerHTML =
-    `Du var <strong>${dist}</strong> fra stedet. Point: <strong>${roundScore}</strong>${hintTxt}.${inside}`;
+    `Þú varst <strong>${dist}</strong> frá staðnum. Stig: <strong>${roundScore}</strong>${hintTxt}.${inside}`;
   $("result").hidden = false;
   $("stat-score").textContent = String(totalScore());
-  $("btn-next").textContent = state.index + 1 < ROUNDS ? "Næste" : "Se resultat";
+  $("btn-next").textContent = state.index + 1 < ROUNDS ? "Næsta" : "Sjá niðurstöðu";
   $("btn-next").hidden = false;
 }
 
@@ -324,7 +324,7 @@ function drawFeedback(click, r) {
 
   L.circleMarker(clickLL, {
     radius: 7, color: "#1f3d2b", fillColor: "#c8e06b", fillOpacity: 1, weight: 2,
-  }).addTo(roundLayer).bindTooltip("Dit gæt");
+  }).addTo(roundLayer).bindTooltip("Þitt gisk");
 
   if (type === "punkt") {
     L.circleMarker(targetLL, {
@@ -363,14 +363,14 @@ async function endGame() {
   show("end");
   const status = $("save-status");
   status.hidden = false;
-  status.textContent = "Gemmer score...";
+  status.textContent = "Vista stig...";
   try {
     await saveScore(state.name, score);
     status.textContent = SUPABASE_ENABLED
-      ? "Din score er gemt i den fælles highscore."
-      : "Din score er gemt lokalt i denne browser (Supabase er ikke sat op endnu).";
+      ? "Stigin þín hafa verið vistuð í sameiginlegu stigatöflunni."
+      : "Stigin þín hafa verið vistuð í þessum vafra (Supabase er ekki uppsett enn).";
   } catch (err) {
-    status.textContent = `Kunne ikke gemme score: ${err.message}`;
+    status.textContent = `Gat ekki vistað stig: ${err.message}`;
   }
   await renderHighscores();
 }
@@ -387,7 +387,7 @@ async function saveScore(name, score) {
       },
       body: JSON.stringify({ name, score }),
     });
-    if (!res.ok) throw new Error(`Supabase svarede ${res.status}`);
+    if (!res.ok) throw new Error(`Supabase svaraði ${res.status}`);
     return;
   }
   const list = loadLocal();
@@ -402,7 +402,7 @@ async function fetchTop10() {
     const res = await fetch(url, {
       headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` },
     });
-    if (!res.ok) throw new Error(`Supabase svarede ${res.status}`);
+    if (!res.ok) throw new Error(`Supabase svaraði ${res.status}`);
     return res.json();
   }
   return loadLocal().slice(0, 10);
@@ -421,7 +421,7 @@ async function renderHighscores() {
   try {
     const rows = await fetchTop10();
     if (!rows.length) {
-      box.innerHTML = '<p class="muted">Ingen scorer endnu.</p>';
+      box.innerHTML = '<p class="muted">Engin stig enn.</p>';
       return;
     }
     const esc = (s) => String(s).replace(/[&<>"']/g, (c) => (
@@ -430,9 +430,9 @@ async function renderHighscores() {
     const body = rows.map((r, i) =>
       `<tr><td>${i + 1}</td><td>${esc(r.name)}</td><td class="num">${r.score}</td></tr>`
     ).join("");
-    box.innerHTML = `<table><thead><tr><th>#</th><th>Navn</th><th class="num">Point</th></tr></thead><tbody>${body}</tbody></table>`;
+    box.innerHTML = `<table><thead><tr><th>Sæti</th><th>Nafn</th><th class="num">Stig</th></tr></thead><tbody>${body}</tbody></table>`;
   } catch (err) {
-    box.innerHTML = `<p class="error">Kunne ikke hente highscore: ${err.message}</p>`;
+    box.innerHTML = `<p class="error">Gat ekki sótt stigatöfluna: ${err.message}</p>`;
   }
 }
 
@@ -453,7 +453,7 @@ map.on("click", (e) => onGuess(e.latlng));
     map.setView([65.44, -16.99], 11);
     map.fitBounds(L.geoJSON(state.features).getBounds(), { padding: [20, 20] });
   } catch (err) {
-    $("start-error").textContent = `Kunne ikke indlæse data: ${err.message}. Start en lokal server i projektmappen (fx python3 -m http.server).`;
+    $("start-error").textContent = `Gat ekki hlaðið gögnum: ${err.message}. Ræstu staðbundinn þjón í möppu verkefnisins (t.d. python3 -m http.server).`;
     $("start-error").hidden = false;
     show("start");
   }
