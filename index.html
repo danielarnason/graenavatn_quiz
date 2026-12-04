@@ -258,11 +258,8 @@ function show(name) {
 const START_CENTER = [65.544, -17.002];
 const START_ZOOM = 13;
 
+// Kun satellitfoto. Ingen zoom-knapper og ingen lagvælger: brugerne zoomer med fingre eller musehjul.
 const map = L.map("map", { zoomControl: false });
-const topoLayer = L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
-  maxZoom: 16,
-  attribution: 'Kort: &copy; OpenStreetMap, &copy; OpenTopoMap (CC-BY-SA)',
-});
 const satelliteLayer = L.tileLayer(
   "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
   {
@@ -270,14 +267,7 @@ const satelliteLayer = L.tileLayer(
     attribution: "Gervihnöttur: &copy; Esri, Maxar, Earthstar Geographics",
   },
 );
-topoLayer.addTo(map);
-// Zoom-knapper øverst til højre, over lagkontrollen (væk fra det svævende panel)
-L.control.zoom({ position: "topright" }).addTo(map);
-L.control.layers(
-  { Kort: topoLayer, Gervihnöttur: satelliteLayer },
-  {},
-  { position: "topright" },
-).addTo(map);
+satelliteLayer.addTo(map);
 map.setView(START_CENTER, START_ZOOM);
 const roundLayer = L.layerGroup().addTo(map);
 
