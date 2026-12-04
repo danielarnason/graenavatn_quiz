@@ -208,11 +208,29 @@ function show(name) {
 }
 
 // ---------- Kort ----------
+// Startvisning: midt i Grænavatn (vatnið sjálft), zoom 13.
+const START_CENTER = [65.544, -17.002];
+const START_ZOOM = 13;
+
 const map = L.map("map", { zoomControl: true });
-L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
+const topoLayer = L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
   maxZoom: 16,
   attribution: 'Kort: &copy; OpenStreetMap, &copy; OpenTopoMap (CC-BY-SA)',
-}).addTo(map);
+});
+const satelliteLayer = L.tileLayer(
+  "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+  {
+    maxZoom: 17,
+    attribution: "Gervihnöttur: &copy; Esri, Maxar, Earthstar Geographics",
+  },
+);
+topoLayer.addTo(map);
+L.control.layers(
+  { Kort: topoLayer, Gervihnöttur: satelliteLayer },
+  {},
+  { position: "topright" },
+).addTo(map);
+map.setView(START_CENTER, START_ZOOM);
 const roundLayer = L.layerGroup().addTo(map);
 
 // ---------- State ----------
@@ -251,12 +269,12 @@ function startGame() {
   $("stat-name").textContent = name;
   show("game");
   map.invalidateSize();
-  map.fitBounds(L.geoJSON(state.features).getBounds(), { padding: [20, 20] });
   renderRound();
 }
 
 function renderRound() {
   roundLayer.clearLayers();
+  map.setView(START_CENTER, START_ZOOM);
   state.current = state.rounds[state.index];
   state.hintLevel = 0;
   state.guessed = false;
@@ -450,8 +468,7 @@ map.on("click", (e) => onGuess(e.latlng));
     state.features = await loadFeatures();
     $("start-error").hidden = true;
     show("start");
-    map.setView([65.44, -16.99], 11);
-    map.fitBounds(L.geoJSON(state.features).getBounds(), { padding: [20, 20] });
+    map.setView(START_CENTER, START_ZOOM);
   } catch (err) {
     $("start-error").textContent = `Gat ekki hlaðið gögnum: ${err.message}. Ræstu staðbundinn þjón í möppu verkefnisins (t.d. python3 -m http.server).`;
     $("start-error").hidden = false;
