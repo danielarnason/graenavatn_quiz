@@ -461,7 +461,6 @@ async function saveScore(name, score) {
       method: "POST",
       headers: {
         apikey: SUPABASE_ANON_KEY,
-        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
         "Content-Type": "application/json",
         Prefer: "return=minimal",
       },
@@ -480,7 +479,7 @@ async function fetchTop10() {
   if (SUPABASE_ENABLED) {
     const url = `${SUPABASE_URL}/rest/v1/highscores?select=name,score,created_at&order=score.desc&limit=10`;
     const res = await fetch(url, {
-      headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` },
+      headers: { apikey: SUPABASE_ANON_KEY },
     });
     if (!res.ok) throw new Error(`Supabase svaraði ${res.status}`);
     return res.json();
