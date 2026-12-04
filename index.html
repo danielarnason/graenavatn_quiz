@@ -93,11 +93,49 @@
   .hint-box.empty { display: none; }
   .muted { color: var(--muted); font-size: 0.92rem; }
   #map {
-    height: 62vh;
-    min-height: 360px;
-    border-radius: 14px;
-    border: 3px solid var(--sage);
+    position: absolute;
+    inset: 0;
     cursor: crosshair;
+  }
+  :root { --hdr: 56px; }
+  /* Spilskærmen fylder hele skærmen under headeren. Kortet fylder det hele. */
+  #screen-game {
+    position: fixed;
+    top: var(--hdr);
+    left: 0;
+    right: 0;
+    bottom: 0;
+    overflow: hidden;
+  }
+  .overlay {
+    position: absolute;
+    z-index: 1000;
+    background: rgba(255, 255, 255, 0.96);
+    border-radius: 14px;
+    padding: 14px 16px;
+    box-shadow: 0 4px 16px rgba(31, 61, 43, 0.25);
+    overflow: auto;
+  }
+  #panel-top {
+    top: 12px;
+    left: 12px;
+    width: min(360px, calc(100% - 80px));
+    max-height: calc(100% - 24px);
+  }
+  #panel-result {
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(640px, calc(100% - 24px));
+    max-height: 48%;
+  }
+  #panel-top .prompt-name { margin-top: 0; }
+  .info { margin-top: 10px; }
+  .info p { margin: 4px 0 6px; }
+  @media (max-width: 640px) {
+    #panel-top { width: calc(100% - 70px); max-height: 40%; padding: 10px 12px; }
+    #panel-result { max-height: 50%; }
+    .stats { font-size: 0.85rem; }
   }
   .result {
     font-size: 1.05rem;
@@ -154,19 +192,27 @@
 
   <!-- Spilskærm -->
   <section class="screen" id="screen-game" hidden>
-    <div class="card">
+    <div id="map"></div>
+    <div class="overlay" id="panel-top">
       <div class="muted">Hvar liggur þessi staður?</div>
       <div class="prompt-name" id="prompt-name"></div>
       <div class="row">
         <button class="secondary" id="btn-hint" type="button">Vísbending (<span id="hint-level">0</span>/2, −100 stig fyrir hvern smell)</button>
       </div>
       <div class="hint-box empty" id="hint-box"></div>
+    </div>
+    <div class="overlay" id="panel-result" hidden>
       <div class="result" id="result" hidden></div>
+      <div class="info" id="info" hidden>
+        <div><strong>Tegund:</strong> <span id="info-kind"></span></div>
+        <div class="muted">Lýsing</div>
+        <p id="info-desc"></p>
+        <div class="muted" id="info-flokk"></div>
+      </div>
       <div class="row" style="margin-top:10px">
         <button id="btn-next" hidden>Næsta</button>
       </div>
     </div>
-    <div id="map" class="card" style="padding:0"></div>
   </section>
 
   <!-- Slutskærm -->
@@ -212,7 +258,7 @@ function show(name) {
 const START_CENTER = [65.544, -17.002];
 const START_ZOOM = 13;
 
-const map = L.map("map", { zoomControl: true });
+const map = L.map("map", { zoomControl: false });
 const topoLayer = L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
   maxZoom: 16,
   attribution: 'Kort: &copy; OpenStreetMap, &copy; OpenTopoMap (CC-BY-SA)',
@@ -225,6 +271,8 @@ const satelliteLayer = L.tileLayer(
   },
 );
 topoLayer.addTo(map);
+// Zoom-knapper øverst til højre, over lagkontrollen (væk fra det svævende panel)
+L.control.zoom({ position: "topright" }).addTo(map);
 L.control.layers(
   { Kort: topoLayer, Gervihnöttur: satelliteLayer },
   {},
@@ -268,7 +316,7 @@ function startGame() {
   state.roundScores = [];
   $("stat-name").textContent = name;
   show("game");
-  map.invalidateSize();
+  syncHeaderHeight();
   renderRound();
 }
 
@@ -282,7 +330,9 @@ function renderRound() {
   $("hint-level").textContent = "0";
   $("hint-box").className = "hint-box empty";
   $("hint-box").textContent = "";
+  $("panel-result").hidden = true;
   $("result").hidden = true;
+  $("info").hidden = true;
   $("btn-next").hidden = true;
   $("btn-hint").disabled = false;
   $("stat-round").textContent = String(state.index + 1);
@@ -318,7 +368,6 @@ function onGuess(latlng) {
   state.roundScores.push(roundScore);
   $("btn-hint").disabled = true;
 
-  drawFeedback(click, r);
   const dist = r.distance < 1000
     ? `${Math.round(r.distance)} m`
     : `${(r.distance / 1000).toFixed(2).replace(".", ",")} km`;
@@ -329,10 +378,26 @@ function onGuess(latlng) {
   $("result").innerHTML =
     `Þú varst <strong>${dist}</strong> frá staðnum. Stig: <strong>${roundScore}</strong>${hintTxt}.${inside}`;
   $("result").hidden = false;
+  // Lær om stedet: tegund og fuld beskrivelse fra ornefnalysing
+  const props = state.current.properties;
+  $("info-kind").textContent = props.kind || "óþekkt";
+  $("info-desc").textContent = props.description || "Engin lýsing";
+  $("info-flokk").textContent = props.flokk || "";
+  $("info").hidden = false;
+  $("panel-result").hidden = false;
   $("stat-score").textContent = String(totalScore());
   $("btn-next").textContent = state.index + 1 < ROUNDS ? "Næsta" : "Sjá niðurstöðu";
   $("btn-next").hidden = false;
+  // Kortet zoomes efter at panelet er synligt, så det ikke dækker gættet
+  drawFeedback(click, r);
 }
+
+function syncHeaderHeight() {
+  const h = document.querySelector("header").offsetHeight;
+  document.documentElement.style.setProperty("--hdr", `${h}px`);
+  map.invalidateSize();
+}
+window.addEventListener("resize", syncHeaderHeight);
 
 function drawFeedback(click, r) {
   const feature = state.current;
@@ -365,7 +430,13 @@ function drawFeedback(click, r) {
   }
   const bounds = L.latLngBounds([clickLL, targetLL]);
   if (type !== "punkt") bounds.extend(L.geoJSON(feature.geometry).getBounds());
-  map.fitBounds(bounds.pad(0.25), { maxZoom: 15 });
+  // Undgå at det nederste panel dækker det rigtige sted
+  const panelH = $("panel-result").offsetHeight;
+  map.fitBounds(bounds.pad(0.25), {
+    maxZoom: 15,
+    paddingTopLeft: [20, 20],
+    paddingBottomRight: [20, panelH + 24],
+  });
 }
 
 function nextRound() {
@@ -468,6 +539,7 @@ map.on("click", (e) => onGuess(e.latlng));
     state.features = await loadFeatures();
     $("start-error").hidden = true;
     show("start");
+    syncHeaderHeight();
     map.setView(START_CENTER, START_ZOOM);
   } catch (err) {
     $("start-error").textContent = `Gat ekki hlaðið gögnum: ${err.message}. Ræstu staðbundinn þjón í möppu verkefnisins (t.d. python3 -m http.server).`;
