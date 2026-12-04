@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grænavatn Geoquiz</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root {
+    --dark: #1f3d2b;
+    --forest: #2d5a3d;
+    --moss: #6b8f47;
+    --sage: #a9c79a;
+    --mint: #d9ebd0;
+    --bg: #eef5e9;
+    --card: #ffffff;
+    --accent: #c8e06b;
+    --text: #1b2e22;
+    --muted: #5b6e60;
+    --danger: #8a3b2a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  header {
+    background: var(--dark);
+    color: #fff;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  header h1 { font-size: 1.2rem; margin: 0; font-weight: 700; letter-spacing: 0.2px; }
+  .stats { font-size: 0.95rem; display: flex; gap: 14px; flex-wrap: wrap; }
+  .stats strong { color: var(--accent); }
+  main { padding: 16px; max-width: 980px; margin: 0 auto; }
+  .screen[hidden] { display: none; }
+  .card {
+    background: var(--card);
+    border-radius: 14px;
+    padding: 18px;
+    box-shadow: 0 2px 10px rgba(31, 61, 43, 0.12);
+    margin-bottom: 16px;
+  }
+  h2 { margin: 0 0 10px; color: var(--forest); font-size: 1.3rem; }
+  p { line-height: 1.5; }
+  input[type="text"] {
+    font: inherit;
+    padding: 10px 12px;
+    border: 2px solid var(--sage);
+    border-radius: 10px;
+    width: 100%;
+    max-width: 320px;
+    background: #fff;
+  }
+  input[type="text"]:focus { outline: none; border-color: var(--moss); }
+  button {
+    font: inherit;
+    font-weight: 600;
+    background: var(--forest);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 10px 16px;
+    cursor: pointer;
+  }
+  button:hover:not(:disabled) { background: var(--dark); }
+  button:disabled { background: var(--sage); cursor: not-allowed; }
+  button.secondary { background: var(--mint); color: var(--dark); }
+  button.secondary:hover:not(:disabled) { background: var(--sage); }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .prompt-name {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--dark);
+    margin: 4px 0 8px;
+  }
+  .hint-box {
+    background: var(--mint);
+    border-left: 4px solid var(--moss);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin: 10px 0;
+    min-height: 2.5rem;
+  }
+  .hint-box.empty { display: none; }
+  .muted { color: var(--muted); font-size: 0.92rem; }
+  #map {
+    height: 62vh;
+    min-height: 360px;
+    border-radius: 14px;
+    border: 3px solid var(--sage);
+    cursor: crosshair;
+  }
+  .result {
+    font-size: 1.05rem;
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--mint);
+    color: var(--dark);
+  }
+  .result strong { color: var(--forest); }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--mint); }
+  th { color: var(--forest); font-size: 0.9rem; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .notice {
+    background: #f6f0d8;
+    color: #5e4b12;
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 0.92rem;
+    margin-bottom: 12px;
+  }
+  .error { color: var(--danger); }
+  .big-total { font-size: 2.4rem; font-weight: 800; color: var(--forest); margin: 6px 0; }
+  .footer { text-align: center; color: var(--muted); font-size: 0.8rem; padding: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Grænavatn Geoquiz</h1>
+  <div class="stats" id="stats" hidden>
+    <span>Spiller: <strong id="stat-name"></strong></span>
+    <span>Runde: <strong id="stat-round"></strong>/10</span>
+    <span>Score: <strong id="stat-score">0</strong></span>
+  </div>
+</header>
+
+<main>
+  <!-- Startskærm -->
+  <section class="screen card" id="screen-start">
+    <h2>Velkommen til geoquizzen</h2>
+    <p>Du får 10 tilfældige stednavne fra området omkring Grænavatn. Klik på kortet, hvor du tror stedet ligger. Jo tættere du er, desto flere point får du.</p>
+    <ul class="muted">
+      <li>Punkter og linjer: point efter afstand til stedet.</li>
+      <li>Flader: fuldt point, hvis du klikker inde i området. Udenfor falder point med afstanden til kanten.</li>
+      <li>Hint koster 100 point pr. klik. Første hint viser objekttypen, andet hint viser beskrivelsen.</li>
+    </ul>
+    <div class="row">
+      <input type="text" id="player-name" maxlength="30" placeholder="Dit navn" autocomplete="off">
+      <button id="btn-start">Start spil</button>
+    </div>
+    <p class="error" id="start-error" hidden></p>
+  </section>
+
+  <!-- Spilskærm -->
+  <section class="screen" id="screen-game" hidden>
+    <div class="card">
+      <div class="muted">Hvor ligger dette sted?</div>
+      <div class="prompt-name" id="prompt-name"></div>
+      <div class="row">
+        <button class="secondary" id="btn-hint" type="button">Hint (<span id="hint-level">0</span>/2, −100 point pr. klik)</button>
+      </div>
+      <div class="hint-box empty" id="hint-box"></div>
+      <div class="result" id="result" hidden></div>
+      <div class="row" style="margin-top:10px">
+        <button id="btn-next" hidden>Næste</button>
+      </div>
+    </div>
+    <div id="map" class="card" style="padding:0"></div>
+  </section>
+
+  <!-- Slutskærm -->
+  <section class="screen card" id="screen-end" hidden>
+    <h2>Spillet er slut</h2>
+    <p>Du fik i alt</p>
+    <div class="big-total"><span id="final-score">0</span> point</div>
+    <div class="notice" id="save-status" hidden></div>
+    <div class="row" style="margin-bottom:16px">
+      <button id="btn-again">Spil igen</button>
+    </div>
+    <h2>Highscore</h2>
+    <div id="highscore-table"></div>
+  </section>
+</main>
+
+<div class="footer">Kilde: stednavne fra Landmælingar Íslands (LMÍ), Grænvetningar 2022–2023.</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script type="module">
+import {
+  evaluateGuess, applyHints, pickRandom, HINT_PENALTY,
+} from "./js/geo.js";
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./js/config.js";
+
+const ROUNDS = 10;
+const LOCAL_KEY = "graenavatn-geoquiz-highscores";
+const SUPABASE_ENABLED = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
+
+const $ = (id) => document.getElementById(id);
+const screens = {
+  start: $("screen-start"),
+  game: $("screen-game"),
+  end: $("screen-end"),
+};
+function show(name) {
+  for (const [key, el] of Object.entries(screens)) el.hidden = key !== name;
+  $("stats").hidden = name === "start";
+}
+
+// ---------- Kort ----------
+const map = L.map("map", { zoomControl: true });
+L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
+  maxZoom: 16,
+  attribution: 'Kort: &copy; OpenStreetMap, &copy; OpenTopoMap (CC-BY-SA)',
+}).addTo(map);
+const roundLayer = L.layerGroup().addTo(map);
+
+// ---------- State ----------
+const state = {
+  name: "",
+  features: [],
+  rounds: [],
+  index: 0,
+  roundScores: [],
+  hintLevel: 0,
+  guessed: false,
+  current: null,
+};
+
+const toLatLng = (c) => [c[1], c[0]];
+
+async function loadFeatures() {
+  const res = await fetch("data/stednavne.geojson");
+  if (!res.ok) throw new Error("Kunne ikke hente data/stednavne.geojson");
+  const data = await res.json();
+  return data.features;
+}
+
+// ---------- Spil ----------
+function startGame() {
+  const name = $("player-name").value.trim();
+  if (!name) {
+    $("start-error").textContent = "Skriv et navn for at starte.";
+    $("start-error").hidden = false;
+    return;
+  }
+  state.name = name;
+  state.rounds = pickRandom(state.features, ROUNDS);
+  state.index = 0;
+  state.roundScores = [];
+  $("stat-name").textContent = name;
+  show("game");
+  map.invalidateSize();
+  map.fitBounds(L.geoJSON(state.features).getBounds(), { padding: [20, 20] });
+  renderRound();
+}
+
+function renderRound() {
+  roundLayer.clearLayers();
+  state.current = state.rounds[state.index];
+  state.hintLevel = 0;
+  state.guessed = false;
+  $("prompt-name").textContent = state.current.properties.name;
+  $("hint-level").textContent = "0";
+  $("hint-box").className = "hint-box empty";
+  $("hint-box").textContent = "";
+  $("result").hidden = true;
+  $("btn-next").hidden = true;
+  $("btn-hint").disabled = false;
+  $("stat-round").textContent = String(state.index + 1);
+  $("stat-score").textContent = String(totalScore());
+}
+
+function totalScore() {
+  return state.roundScores.reduce((a, b) => a + b, 0);
+}
+
+function onHint() {
+  if (state.guessed || !state.current) return;
+  if (state.hintLevel >= 2) return;
+  state.hintLevel += 1;
+  $("hint-level").textContent = String(state.hintLevel);
+  const p = state.current.properties;
+  const box = $("hint-box");
+  if (state.hintLevel === 1) {
+    box.textContent = `Type: ${p.kind || "ukendt"}`;
+  } else {
+    box.textContent = `Beskrivelse: ${p.description || "Ingen beskrivelse"}`;
+  }
+  box.className = "hint-box";
+  if (state.hintLevel === 2) $("btn-hint").disabled = true;
+}
+
+function onGuess(latlng) {
+  if (state.guessed || !state.current) return;
+  const click = [latlng.lng, latlng.lat];
+  const r = evaluateGuess(state.current, click);
+  const roundScore = applyHints(r.points, state.hintLevel);
+  state.guessed = true;
+  state.roundScores.push(roundScore);
+  $("btn-hint").disabled = true;
+
+  drawFeedback(click, r);
+  const dist = r.distance < 1000
+    ? `${Math.round(r.distance)} m`
+    : `${(r.distance / 1000).toFixed(2).replace(".", ",")} km`;
+  const hintTxt = state.hintLevel > 0
+    ? ` (hint-straf: −${state.hintLevel * HINT_PENALTY})`
+    : "";
+  const inside = r.inside ? " Du ramte inde i området." : "";
+  $("result").innerHTML =
+    `Du var <strong>${dist}</strong> fra stedet. Point: <strong>${roundScore}</strong>${hintTxt}.${inside}`;
+  $("result").hidden = false;
+  $("stat-score").textContent = String(totalScore());
+  $("btn-next").textContent = state.index + 1 < ROUNDS ? "Næste" : "Se resultat";
+  $("btn-next").hidden = false;
+}
+
+function drawFeedback(click, r) {
+  const feature = state.current;
+  const { type } = feature.properties;
+  const clickLL = toLatLng(click);
+  const targetLL = toLatLng(r.target);
+
+  L.circleMarker(clickLL, {
+    radius: 7, color: "#1f3d2b", fillColor: "#c8e06b", fillOpacity: 1, weight: 2,
+  }).addTo(roundLayer).bindTooltip("Dit gæt");
+
+  if (type === "punkt") {
+    L.circleMarker(targetLL, {
+      radius: 9, color: "#1f3d2b", fillColor: "#3f8f4f", fillOpacity: 1, weight: 2,
+    }).addTo(roundLayer).bindTooltip(feature.properties.name).openTooltip();
+  } else if (type === "linje") {
+    L.geoJSON(feature.geometry, {
+      style: { color: "#2d5a3d", weight: 5, opacity: 0.9 },
+    }).addTo(roundLayer).bindTooltip(feature.properties.name);
+  } else {
+    L.geoJSON(feature.geometry, {
+      style: { color: "#1f3d2b", weight: 2, fillColor: "#6b8f47", fillOpacity: 0.35 },
+    }).addTo(roundLayer).bindTooltip(feature.properties.name);
+  }
+
+  if (r.distance > 0) {
+    L.polyline([clickLL, targetLL], {
+      color: "#1f3d2b", weight: 2, dashArray: "6 6",
+    }).addTo(roundLayer);
+  }
+  const bounds = L.latLngBounds([clickLL, targetLL]);
+  if (type !== "punkt") bounds.extend(L.geoJSON(feature.geometry).getBounds());
+  map.fitBounds(bounds.pad(0.25), { maxZoom: 15 });
+}
+
+function nextRound() {
+  state.index += 1;
+  if (state.index >= ROUNDS) return endGame();
+  renderRound();
+}
+
+// ---------- Highscore ----------
+async function endGame() {
+  const score = totalScore();
+  $("final-score").textContent = String(score);
+  show("end");
+  const status = $("save-status");
+  status.hidden = false;
+  status.textContent = "Gemmer score...";
+  try {
+    await saveScore(state.name, score);
+    status.textContent = SUPABASE_ENABLED
+      ? "Din score er gemt i den fælles highscore."
+      : "Din score er gemt lokalt i denne browser (Supabase er ikke sat op endnu).";
+  } catch (err) {
+    status.textContent = `Kunne ikke gemme score: ${err.message}`;
+  }
+  await renderHighscores();
+}
+
+async function saveScore(name, score) {
+  if (SUPABASE_ENABLED) {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/highscores`, {
+      method: "POST",
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        "Content-Type": "application/json",
+        Prefer: "return=minimal",
+      },
+      body: JSON.stringify({ name, score }),
+    });
+    if (!res.ok) throw new Error(`Supabase svarede ${res.status}`);
+    return;
+  }
+  const list = loadLocal();
+  list.push({ name, score, created_at: new Date().toISOString() });
+  list.sort((a, b) => b.score - a.score);
+  localStorage.setItem(LOCAL_KEY, JSON.stringify(list.slice(0, 50)));
+}
+
+async function fetchTop10() {
+  if (SUPABASE_ENABLED) {
+    const url = `${SUPABASE_URL}/rest/v1/highscores?select=name,score,created_at&order=score.desc&limit=10`;
+    const res = await fetch(url, {
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` },
+    });
+    if (!res.ok) throw new Error(`Supabase svarede ${res.status}`);
+    return res.json();
+  }
+  return loadLocal().slice(0, 10);
+}
+
+function loadLocal() {
+  try {
+    return JSON.parse(localStorage.getItem(LOCAL_KEY) || "[]");
+  } catch {
+    return [];
+  }
+}
+
+async function renderHighscores() {
+  const box = $("highscore-table");
+  try {
+    const rows = await fetchTop10();
+    if (!rows.length) {
+      box.innerHTML = '<p class="muted">Ingen scorer endnu.</p>';
+      return;
+    }
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => (
+      { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+    ));
+    const body = rows.map((r, i) =>
+      `<tr><td>${i + 1}</td><td>${esc(r.name)}</td><td class="num">${r.score}</td></tr>`
+    ).join("");
+    box.innerHTML = `<table><thead><tr><th>#</th><th>Navn</th><th class="num">Point</th></tr></thead><tbody>${body}</tbody></table>`;
+  } catch (err) {
+    box.innerHTML = `<p class="error">Kunne ikke hente highscore: ${err.message}</p>`;
+  }
+}
+
+// ---------- Hændelser ----------
+$("btn-start").addEventListener("click", startGame);
+$("player-name").addEventListener("keydown", (e) => { if (e.key === "Enter") startGame(); });
+$("btn-hint").addEventListener("click", onHint);
+$("btn-next").addEventListener("click", nextRound);
+$("btn-again").addEventListener("click", () => { show("start"); });
+map.on("click", (e) => onGuess(e.latlng));
+
+// ---------- Opstart ----------
+(async () => {
+  try {
+    state.features = await loadFeatures();
+    $("start-error").hidden = true;
+    show("start");
+    map.setView([65.44, -16.99], 11);
+    map.fitBounds(L.geoJSON(state.features).getBounds(), { padding: [20, 20] });
+  } catch (err) {
+    $("start-error").textContent = `Kunne ikke indlæse data: ${err.message}. Start en lokal server i projektmappen (fx python3 -m http.server).`;
+    $("start-error").hidden = false;
+    show("start");
+  }
+})();
+</script>
+</body>
+</html>
